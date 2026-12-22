@@ -1,4 +1,17 @@
 import streamlit as st
+from io import BytesIO
+from xml.sax.saxutils import escape
+
+from reportlab.lib.pagesizes import A4
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle
+)
 
 from recommendation_engine import generate_recommendation
 
@@ -17,6 +30,108 @@ st.set_page_config(
 # ============================================================
 # PAGE TITLE
 # ============================================================
+
+def create_pdf_report(result, input_data):
+
+    buffer = BytesIO()
+
+    pdf = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=40,
+        leftMargin=40,
+        topMargin=40,
+        bottomMargin=40
+    )
+
+    styles = getSampleStyleSheet()
+    content = []
+
+    def add_heading(title):
+        content.append(Paragraph(title, styles["Heading2"]))
+        content.append(Spacer(1, 8))
+
+    def add_text(value):
+        safe_value = escape(str(value))
+        content.append(Paragraph(safe_value, styles["BodyText"]))
+        content.append(Spacer(1, 5))
+
+    content.append(Paragraph(
+        "AI Crop Recommendation - Farm Analysis Report",
+        styles["Title"]
+    ))
+    content.append(Spacer(1, 20))
+
+    # Farmer Input Details
+    add_heading("1. Farmer Input Details")
+
+    input_table = [["Parameter", "Value"]]
+    for key, value in input_data.items():
+        input_table.append([str(key), str(value)])
+
+    table = Table(input_table, colWidths=[220, 220])
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.lightblue),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("PADDING", (0, 0), (-1, -1), 7),
+    ]))
+    content.append(table)
+    content.append(Spacer(1, 15))
+
+    # Crop Prediction
+    add_heading("2. Crop Recommendation")
+
+    crop = result["crop_prediction"]
+    add_text("Recommended Crop: " + str(crop.get("crop", "N/A")))
+    add_text("Confidence: " + str(crop.get("confidence", "N/A")))
+
+    add_text("Top 3 Crop Recommendations:")
+    for item in crop.get("top_crops", []):
+        add_text(
+            str(item.get("crop", "N/A")) +
+            " - " + str(item.get("probability", "N/A"))
+        )
+
+    # Soil Analysis
+    add_heading("3. Soil and Nutrient Analysis")
+
+    soil = result["soil_analysis"]
+    for key, value in soil.items():
+        add_text(str(key) + ": " + str(value))
+
+    # Weather Analysis
+    add_heading("4. Weather Analysis")
+
+    weather = result["weather_analysis"]
+    for key, value in weather.items():
+        add_text(str(key) + ": " + str(value))
+
+    # Farming Advice
+    add_heading("5. Farming Advice")
+
+    advice = result["farming_advice"]
+
+    for section in [
+        "crop_advice",
+        "soil_advice",
+        "weather_advice",
+        "warnings"
+    ]:
+        add_heading(section.replace("_", " ").title())
+
+        items = advice.get(section, [])
+
+        if isinstance(items, list):
+            for item in items:
+                add_text("- " + str(item))
+        else:
+            add_text(items)
+
+    pdf.build(content)
+
+    buffer.seek(0)
+    return buffer.getvalue()
+
 
 st.title("🌱 AI Crop Recommendation System")
 
