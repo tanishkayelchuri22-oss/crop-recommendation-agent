@@ -1,3 +1,4 @@
+
 import streamlit as st
 from io import BytesIO
 from xml.sax.saxutils import escape
@@ -28,7 +29,7 @@ st.set_page_config(
 
 
 # ============================================================
-# PAGE TITLE
+# PDF REPORT GENERATION FUNCTION
 # ============================================================
 
 def create_pdf_report(result, input_data):
@@ -48,90 +49,183 @@ def create_pdf_report(result, input_data):
     content = []
 
     def add_heading(title):
-        content.append(Paragraph(title, styles["Heading2"]))
+        content.append(
+            Paragraph(escape(str(title)), styles["Heading2"])
+        )
         content.append(Spacer(1, 8))
 
     def add_text(value):
         safe_value = escape(str(value))
-        content.append(Paragraph(safe_value, styles["BodyText"]))
+        content.append(
+            Paragraph(safe_value, styles["BodyText"])
+        )
         content.append(Spacer(1, 5))
 
-    content.append(Paragraph(
-        "AI Crop Recommendation - Farm Analysis Report",
-        styles["Title"]
-    ))
+    # Report Title
+    content.append(
+        Paragraph(
+            "AI Crop Recommendation - Farm Analysis Report",
+            styles["Title"]
+        )
+    )
+
     content.append(Spacer(1, 20))
 
-    # Farmer Input Details
+    # --------------------------------------------------------
+    # 1. FARMER INPUT DETAILS
+    # --------------------------------------------------------
+
     add_heading("1. Farmer Input Details")
 
     input_table = [["Parameter", "Value"]]
+
     for key, value in input_data.items():
         input_table.append([str(key), str(value)])
 
-    table = Table(input_table, colWidths=[220, 220])
-    table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.lightblue),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("PADDING", (0, 0), (-1, -1), 7),
-    ]))
+    table = Table(
+        input_table,
+        colWidths=[220, 220]
+    )
+
+    table.setStyle(
+        TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.lightblue),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("PADDING", (0, 0), (-1, -1), 7),
+        ])
+    )
+
     content.append(table)
     content.append(Spacer(1, 15))
 
-    # Crop Prediction
+    # --------------------------------------------------------
+    # 2. CROP RECOMMENDATION
+    # --------------------------------------------------------
+
     add_heading("2. Crop Recommendation")
 
     crop = result["crop_prediction"]
-    add_text("Recommended Crop: " + str(crop.get("crop", "N/A")))
-    add_text("Confidence: " + str(crop.get("confidence", "N/A")))
+
+    add_text(
+        "Recommended Crop: " +
+        str(crop.get("crop", "N/A"))
+    )
+
+    add_text(
+        "Model Confidence: " +
+        str(crop.get("confidence", "N/A")) + "%"
+    )
 
     add_text("Top 3 Crop Recommendations:")
+
     for item in crop.get("top_crops", []):
+
         add_text(
             str(item.get("crop", "N/A")) +
-            " - " + str(item.get("probability", "N/A"))
+            " - " +
+            str(item.get("probability", "N/A")) +
+            "%"
         )
 
-    # Soil Analysis
+    # --------------------------------------------------------
+    # 3. SOIL ANALYSIS
+    # --------------------------------------------------------
+
     add_heading("3. Soil and Nutrient Analysis")
 
     soil = result["soil_analysis"]
-    for key, value in soil.items():
-        add_text(str(key) + ": " + str(value))
 
-    # Weather Analysis
+    for key, value in soil.items():
+
+        if isinstance(value, dict):
+
+            status = value.get("status", "N/A")
+
+            add_text(
+                key.replace("_", " ").title() +
+                ": " + str(status)
+            )
+
+        else:
+
+            add_text(
+                key.replace("_", " ").title() +
+                ": " + str(value)
+            )
+
+    # --------------------------------------------------------
+    # 4. WEATHER ANALYSIS
+    # --------------------------------------------------------
+
     add_heading("4. Weather Analysis")
 
     weather = result["weather_analysis"]
-    for key, value in weather.items():
-        add_text(str(key) + ": " + str(value))
 
-    # Farming Advice
+    for key, value in weather.items():
+
+        if isinstance(value, dict):
+
+            status = value.get("status", "N/A")
+
+            add_text(
+                key.replace("_", " ").title() +
+                ": " + str(status)
+            )
+
+        else:
+
+            add_text(
+                key.replace("_", " ").title() +
+                ": " + str(value)
+            )
+
+    # --------------------------------------------------------
+    # 5. FARMING ADVICE
+    # --------------------------------------------------------
+
     add_heading("5. Farming Advice")
 
     advice = result["farming_advice"]
 
-    for section in [
+    sections = [
         "crop_advice",
         "soil_advice",
         "weather_advice",
         "warnings"
-    ]:
-        add_heading(section.replace("_", " ").title())
+    ]
+
+    for section in sections:
+
+        add_heading(
+            section.replace("_", " ").title()
+        )
 
         items = advice.get(section, [])
 
         if isinstance(items, list):
-            for item in items:
-                add_text("- " + str(item))
+
+            if items:
+
+                for item in items:
+                    add_text("- " + str(item))
+
+            else:
+                add_text("No information available.")
+
         else:
             add_text(items)
 
+    # Build PDF
     pdf.build(content)
 
     buffer.seek(0)
+
     return buffer.getvalue()
 
+
+# ============================================================
+# PAGE TITLE
+# ============================================================
 
 st.title("🌱 AI Crop Recommendation System")
 
@@ -160,7 +254,6 @@ st.header("🌱 Soil Conditions")
 
 col1, col2, col3, col4 = st.columns(4)
 
-
 with col1:
 
     N = st.number_input(
@@ -170,7 +263,6 @@ with col1:
         value=90.0,
         step=1.0
     )
-
 
 with col2:
 
@@ -182,7 +274,6 @@ with col2:
         step=1.0
     )
 
-
 with col3:
 
     K = st.number_input(
@@ -192,7 +283,6 @@ with col3:
         value=43.0,
         step=1.0
     )
-
 
 with col4:
 
@@ -213,7 +303,6 @@ st.header("☁ Environmental Conditions")
 
 col1, col2, col3 = st.columns(3)
 
-
 with col1:
 
     temperature = st.number_input(
@@ -224,7 +313,6 @@ with col1:
         step=0.1
     )
 
-
 with col2:
 
     humidity = st.number_input(
@@ -234,7 +322,6 @@ with col2:
         value=70.0,
         step=0.1
     )
-
 
 with col3:
 
@@ -276,9 +363,9 @@ if analyze_button:
         rainfall
     )
 
-    # -----------------------------------------
-    # Crop Prediction
-    # -----------------------------------------
+    # --------------------------------------------------------
+    # CROP PREDICTION
+    # --------------------------------------------------------
 
     crop_result = result["crop_prediction"]
 
@@ -291,9 +378,9 @@ if analyze_button:
         f"{crop_result['confidence']:.2f}%"
     )
 
-    # -----------------------------------------
-    # Top 3 Crop Recommendations
-    # -----------------------------------------
+    # --------------------------------------------------------
+    # TOP 3 CROP RECOMMENDATIONS
+    # --------------------------------------------------------
 
     st.subheader("🌾 Top 3 Crop Recommendations")
 
@@ -305,17 +392,19 @@ if analyze_button:
 
     for position, item in enumerate(top_crops):
 
-        with columns[position]:
+        if position < 3:
 
-            st.metric(
-                f"#{position + 1}",
-                item["crop"].upper(),
-                f"{item['probability']:.2f}%"
-            )
+            with columns[position]:
 
-    # -----------------------------------------
-    # Soil Analysis
-    # -----------------------------------------
+                st.metric(
+                    f"#{position + 1}",
+                    item["crop"].upper(),
+                    f"{item['probability']:.2f}%"
+                )
+
+    # --------------------------------------------------------
+    # SOIL ANALYSIS
+    # --------------------------------------------------------
 
     st.divider()
 
@@ -326,24 +415,28 @@ if analyze_button:
     col1, col2, col3, col4 = st.columns(4)
 
     with col1:
+
         st.metric(
             "Nitrogen",
             soil["nitrogen"]["status"]
         )
 
     with col2:
+
         st.metric(
             "Phosphorus",
             soil["phosphorus"]["status"]
         )
 
     with col3:
+
         st.metric(
             "Potassium",
             soil["potassium"]["status"]
         )
 
     with col4:
+
         st.metric(
             "pH",
             soil["ph"]["status"]
@@ -351,9 +444,9 @@ if analyze_button:
 
     st.info(soil["overall"])
 
-    # -----------------------------------------
-    # Weather Analysis
-    # -----------------------------------------
+    # --------------------------------------------------------
+    # WEATHER ANALYSIS
+    # --------------------------------------------------------
 
     st.divider()
 
@@ -364,27 +457,31 @@ if analyze_button:
     col1, col2, col3 = st.columns(3)
 
     with col1:
+
         st.metric(
             "Temperature",
             weather["temperature"]["status"]
         )
 
     with col2:
+
         st.metric(
             "Humidity",
             weather["humidity"]["status"]
         )
 
     with col3:
+
         st.metric(
             "Rainfall",
             weather["rainfall"]["status"]
         )
 
     st.info(weather["overall"])
-        # -----------------------------------------
-    # Farming Advice
-    # -----------------------------------------
+
+    # --------------------------------------------------------
+    # FARMING ADVICE
+    # --------------------------------------------------------
 
     st.divider()
 
@@ -392,9 +489,7 @@ if analyze_button:
 
     farming_advice = result["farming_advice"]
 
-    # -----------------------------------------
     # Crop-Specific Advice
-    # -----------------------------------------
 
     st.markdown("### 🌾 Crop-Specific Advice")
 
@@ -402,13 +497,12 @@ if analyze_button:
         farming_advice["crop_advice"],
         start=1
     ):
+
         st.write(
             f"**{number}.** {advice_item}"
         )
 
-    # -----------------------------------------
-    # Soil & Nutrient Advice
-    # -----------------------------------------
+    # Soil and Nutrient Advice
 
     st.markdown("### 🧪 Soil & Nutrient Advice")
 
@@ -416,13 +510,12 @@ if analyze_button:
         farming_advice["soil_advice"],
         start=1
     ):
+
         st.write(
             f"**{number}.** {advice_item}"
         )
 
-    # -----------------------------------------
     # Weather Advice
-    # -----------------------------------------
 
     st.markdown("### 🌦️ Weather Advice")
 
@@ -430,13 +523,12 @@ if analyze_button:
         farming_advice["weather_advice"],
         start=1
     ):
+
         st.write(
             f"**{number}.** {advice_item}"
         )
 
-    # -----------------------------------------
     # Conditions to Watch
-    # -----------------------------------------
 
     st.markdown("### ⚠️ Conditions to Watch")
 
@@ -444,37 +536,52 @@ if analyze_button:
         farming_advice["warnings"],
         start=1
     ):
+
         st.write(
             f"**{number}.** {warning}"
         )
 
-    # -----------------------------------------
-    # Input Summary
-    # -----------------------------------------
+    # --------------------------------------------------------
+    # INPUT SUMMARY
+    # --------------------------------------------------------
 
     st.divider()
 
     st.subheader("📋 Input Summary")
 
     input_data = {
-        "Parameter": [
-            "Nitrogen",
-            "Phosphorus",
-            "Potassium",
-            "Temperature",
-            "Humidity",
-            "Soil pH",
-            "Rainfall"
-        ],
-        "Value": [
-            N,
-            P,
-            K,
-            temperature,
-            humidity,
-            ph,
-            rainfall
-        ]
+        "Nitrogen": N,
+        "Phosphorus": P,
+        "Potassium": K,
+        "Temperature": temperature,
+        "Humidity": humidity,
+        "Soil pH": ph,
+        "Rainfall": rainfall
     }
 
-    st.table(input_data)
+    st.table({
+        "Parameter": list(input_data.keys()),
+        "Value": list(input_data.values())
+    })
+
+    # --------------------------------------------------------
+    # PDF REPORT DOWNLOAD
+    # --------------------------------------------------------
+
+    st.divider()
+
+    st.subheader("📄 Download Farm Analysis Report")
+
+    pdf_data = create_pdf_report(
+        result,
+        input_data
+    )
+
+    st.download_button(
+        label="📥 Download PDF Report",
+        data=pdf_data,
+        file_name="Farm_Analysis_Report.pdf",
+        mime="application/pdf",
+        use_container_width=True
+    )
+
